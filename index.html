@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>DEL Launcher PRO</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f30;--line:#29384d;--mint:#72f0b0;--text:#f3f7fb;--muted:#9eafc4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);touch-action:none}
+button{font:700 15px system-ui;border:1px solid var(--line);border-radius:13px;padding:13px 18px;color:var(--text);background:#1a2940}
+button:active{transform:scale(.97)}.screen{position:absolute;inset:0;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 25%,#243d53 0,#101b2c 48%,#090f19 100%)}
+.panel{width:min(440px,100%);padding:25px;border:1px solid #3b5268;border-radius:24px;background:#101b2deF;box-shadow:0 22px 80px #0009}
+.logo{font-size:clamp(30px,8vw,43px);font-weight:1000;letter-spacing:-2px;line-height:1}.logo span{color:var(--mint)}.sub{color:var(--muted);margin:9px 0 24px;font-size:13px;letter-spacing:2px}
+.menu{display:grid;gap:10px}.primary{background:var(--mint);color:#082016;border:0}.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:18px}
+#game{display:none;position:absolute;inset:0;background:#87b8d9}#view{width:100%;height:100%;display:block}
+.hud{position:absolute;inset:0;pointer-events:none}.topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center}.tag{background:#0b1426cc;border:1px solid #ffffff30;border-radius:12px;padding:9px 12px;font-size:12px}
+.controls{position:absolute;left:18px;right:18px;bottom:22px;display:flex;justify-content:space-between;align-items:end}.pad{width:126px;height:126px;border-radius:50%;border:1px solid #ffffff66;background:#10203366;position:relative;pointer-events:auto;touch-action:none}.stick{width:48px;height:48px;position:absolute;left:38px;top:38px;border-radius:50%;background:#d9f7e6cc;border:2px solid #fff}.actions{display:grid;grid-template-columns:repeat(2,58px);gap:9px;pointer-events:auto}.actions button{width:58px;height:58px;padding:0;border-radius:50%;background:#102033bb;border-color:#ffffff77;font-size:12px}
+.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px;color:#fff9;text-shadow:0 1px 4px #000}.hidden{display:none!important}
+@media(min-width:700px){.controls{max-width:700px;margin:auto;bottom:30px}.pad{width:140px;height:140px}}
+</style>
+</head>
+<body>
+<div class="screen" id="menu"><div class="panel">
+<div class="logo">DEL <span>LAUNCHER</span></div><div class="sub">PRO · VOXEL PLAYGROUND</div>
+<div class="menu"><button class="primary" id="play">▶ ИГРАТЬ</button><button id="settings">⚙ НАСТРОЙКИ</button><button id="about">О ПРОЕКТЕ</button></div>
+<div class="note">Мобильная voxel-демоверсия. Это собственная игровая сцена DEL, а не оригинальная Minecraft Java Edition.</div>
+</div></div>
+<div id="game"><canvas id="view"></canvas><div class="cross">＋</div><div class="hud">
+<div class="topbar"><div class="tag">DEL PRO · DEMO</div><button id="back" style="pointer-events:auto;padding:9px 13px">Ⅱ МЕНЮ</button></div>
+<div class="controls"><div class="pad" id="pad"><div class="stick" id="stick"></div></div><div class="actions"><button id="jump">JUMP</button><button id="break">BREAK</button><button id="place">PLACE</button><button id="cursor">LOOK</button></div></div>
+</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const menu=document.querySelector('#menu'),game=document.querySelector('#game'),canvas=document.querySelector('#view');
+let renderer,scene,camera,player,blocks=[],vel=0,ground=true,look=true,keys={x:0,z:0},yaw=0,pitch=0,raf;
+const mat=(c)=>new THREE.MeshLambertMaterial({color:c});
+function start(){
+ menu.style.display='none';game.style.display='block';
+ if(!renderer){
+ renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x8cc5e8);scene.fog=new THREE.Fog(0x8cc5e8,18,55);
+ camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);camera.position.set(0,2.2,7);
+ scene.add(new THREE.HemisphereLight(0xd9efff,0x64724c,2));let sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-5,12,7);scene.add(sun);
+ const geo=new THREE.BoxGeometry(1,1,1),grass=mat(0x62a84f),dirt=mat(0x805638),stone=mat(0x858d91),wood=mat(0x95643a),leaf=mat(0x327a43);
+ function block(x,y,z,m){let b=new THREE.Mesh(geo,m);b.position.set(x,y,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);blocks.push(b);return b}
+ for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){block(x,-.5,z,grass);if((x+z)%5===0)block(x,-1.5,z,dirt)}
+ for(let i=0;i<28;i++){let x=Math.floor(Math.random()*19-9),z=Math.floor(Math.random()*19-9);if(Math.abs(x)+Math.abs(z)<5)continue;block(x,.5,z,stone)}
+ // small blocky tree
+ for(let y=0;y<3;y++)block(-4,y+.5,-3,wood);
+ for(let x=-6;x<=-2;x++)for(let y=2;y<=4;y++)for(let z=-5;z<=-1;z++)if(Math.abs(x+4)+Math.abs(z+3)+Math.abs(y-3)<5)block(x,y+.5,z,leaf);
+ player=new THREE.Object3D();player.position.set(0,1.2,5);scene.add(player);player.add(camera);camera.position.set(0,.45,0);
+ }
+ cancelAnimationFrame(raf);loop();addEventListener('resize',resize);
+}
+function resize(){if(!renderer)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+function loop(){raf=requestAnimationFrame(loop);if(player){let f=keys.z*.11,s=keys.x*.11;player.position.x+=Math.sin(yaw)*f+Math.cos(yaw)*s;player.position.z+=Math.cos(yaw)*f-Math.sin(yaw)*s;vel-=.012;player.position.y+=vel;if(player.position.y<1.2){player.position.y=1.2;vel=0;ground=true}camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}renderer.render(scene,camera)}
+document.querySelector('#play').onclick=start;
+document.querySelector('#back').onclick=()=>{cancelAnimationFrame(raf);game.style.display='none';menu.style.display='grid'};
+document.querySelector('#settings').onclick=()=>alert('Управление: левый круг — движение, кнопка LOOK — включить/выключить обзор. Потяните по экрану для поворота камеры.');
+document.querySelector('#about').onclick=()=>alert('DEL Launcher PRO — независимый мобильный voxel-проект. Сейчас это ранняя демоверсия.');
+document.querySelector('#jump').onclick=()=>{if(ground){vel=.19;ground=false}};
+document.querySelector('#break').onclick=()=>{if(!player)return;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);let origin=camera.getWorldPosition(new THREE.Vector3());let ray=new THREE.Raycaster(origin,dir,0,5);let hit=ray.intersectObjects(blocks)[0];if(hit){scene.remove(hit.object);blocks=blocks.filter(b=>b!==hit.object)}};
+document.querySelector('#place').onclick=()=>{let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),p=camera.getWorldPosition(new THREE.Vector3()).add(dir.multiplyScalar(3));let b=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat(0x62a84f));b.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z));scene.add(b);blocks.push(b)};
+document.querySelector('#cursor').onclick=()=>{look=!look;document.querySelector('#cursor').textContent=look?'LOOK':'MOVE'};
+const pad=document.querySelector('#pad'),stick=document.querySelector('#stick');let active=false;
+pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);movePad(e)});
+pad.addEventListener('pointermove',e=>{if(active)movePad(e)});
+function movePad(e){let r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);stick.style.left=(39+Math.cos(a)*d)+'px';stick.style.top=(39+Math.sin(a)*d)+'px';keys.x=Math.cos(a)*d/38;keys.z=-Math.sin(a)*d/38}
+function stopPad(){active=false;keys.x=keys.z=0;stick.style.left='38px';stick.style.top='38px'}
+pad.addEventListener('pointerup',stopPad);pad.addEventListener('pointercancel',stopPad);
+let last=null;game.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.target.closest('.pad'))return;last=[e.clientX,e.clientY]});
+game.addEventListener('pointermove',e=>{if(!last||!look)return;let dx=e.clientX-last[0],dy=e.clientY-last[1];yaw-=dx*.005;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.005));last=[e.clientX,e.clientY]});
+game.addEventListener('pointerup',()=>last=null);
+</script>
+</body></html>
