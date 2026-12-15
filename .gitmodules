@@ -1,0 +1,3 @@
+[submodule "webcraft"]
+	path = webcraft
+	url = https://github.com/chiikabu/webcraft.git
